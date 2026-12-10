@@ -24,6 +24,18 @@ class $modify(CleanPlayLayer, PlayLayer) {
         m_fields->hidden.push_back(node);
     }
 
+    // search the whole screen, but leave the level itself and popups alone
+    void hideText(CCNode* node) {
+        if (!node || node == m_objectLayer || typeinfo_cast<CCBlockLayer*>(node)) return;
+        if (typeinfo_cast<CCLabelBMFont*>(node) || typeinfo_cast<CCLabelTTF*>(node) || typeinfo_cast<CCMenu*>(node)) {
+            hideNode(node);
+            return;
+        }
+        for (auto child : CCArrayExt<CCNode*>(node->getChildren())) {
+            hideText(child);
+        }
+    }
+
     void applyClean() {
         if (!g_hidden) {
             for (auto& node : m_fields->hidden) node->setVisible(true);
@@ -34,12 +46,8 @@ class $modify(CleanPlayLayer, PlayLayer) {
         hideNode(m_progressBar);
         hideNode(m_percentageLabel);
         hideNode(m_attemptLabel);
-        // text and buttons that other mods put directly on the level screen
-        for (auto child : CCArrayExt<CCNode*>(this->getChildren())) {
-            if (typeinfo_cast<CCLabelBMFont*>(child) || typeinfo_cast<CCMenu*>(child)) {
-                hideNode(child);
-            }
-        }
+        // labels from other mods (like Mega Hack) can be nested anywhere
+        hideText(CCDirector::get()->getRunningScene());
         if (Mod::get()->getSettingValue<bool>("hide-player")) {
             hideNode(m_player1);
             hideNode(m_player2);
@@ -60,16 +68,21 @@ static void toggleClean() {
     }
 }
 
-// button in the pause menu (for mobile, or if you don't want to use the key)
+static ButtonSprite* makeToggleSprite() {
+    auto sprite = ButtonSprite::create(g_hidden ? "Hide UI: ON" : "Hide UI: OFF");
+    sprite->setScale(0.5f);
+    return sprite;
+}
+
+// on/off button in the pause menu
 class $modify(CleanPauseLayer, PauseLayer) {
     void customSetup() {
         PauseLayer::customSetup();
 
-        auto sprite = ButtonSprite::create("Hide UI");
-        sprite->setScale(0.5f);
         auto button = CCMenuItemSpriteExtra::create(
-            sprite, this, menu_selector(CleanPauseLayer::onClean)
+            makeToggleSprite(), this, menu_selector(CleanPauseLayer::onClean)
         );
+
         // join the pause menu's button column so we don't overlap other mods
         if (auto menu = this->getChildByID("right-button-menu")) {
             menu->addChild(button);
@@ -82,9 +95,9 @@ class $modify(CleanPauseLayer, PauseLayer) {
         }
     }
 
-    void onClean(CCObject*) {
+    void onClean(CCObject* sender) {
         toggleClean();
-        Notification::create(g_hidden ? "UI hidden" : "UI shown")->show();
+        static_cast<CCMenuItemSpriteExtra*>(sender)->setNormalImage(makeToggleSprite());
     }
 };
 
