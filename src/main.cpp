@@ -7,6 +7,24 @@ using namespace geode::prelude;
 
 static bool g_hidden = false;
 
+// is this part of Antic's Counter? (checks node ID and font file)
+static bool isCounter(CCNode* node) {
+    if (std::string_view(node->getID()).find("antics-counter") != std::string_view::npos) return true;
+    if (auto label = typeinfo_cast<CCLabelBMFont*>(node)) {
+        auto font = label->getFntFile();
+        return font && std::string_view(font).find("antics-counter") != std::string_view::npos;
+    }
+    return false;
+}
+
+static bool hasCounter(CCNode* node) {
+    if (isCounter(node)) return true;
+    for (auto child : CCArrayExt<CCNode*>(node->getChildren())) {
+        if (hasCounter(child)) return true;
+    }
+    return false;
+}
+
 class $modify(CleanPlayLayer, PlayLayer) {
     struct Fields {
         // only the things WE hid, so we don't reveal stuff the game had off
@@ -24,11 +42,20 @@ class $modify(CleanPlayLayer, PlayLayer) {
         m_fields->hidden.push_back(node);
     }
 
+    // hide a node, but keep the counter visible if it's inside
+    void hideExceptCounter(CCNode* node) {
+        if (!node || isCounter(node)) return;
+        if (!hasCounter(node)) return hideNode(node);
+        for (auto child : CCArrayExt<CCNode*>(node->getChildren())) {
+            hideExceptCounter(child);
+        }
+    }
+
     // search the whole screen, but leave the level itself and popups alone
     void hideText(CCNode* node) {
-        if (!node || node == m_objectLayer || typeinfo_cast<CCBlockLayer*>(node)) return;
+        if (!node || node == m_objectLayer || typeinfo_cast<CCBlockLayer*>(node) || isCounter(node)) return;
         if (typeinfo_cast<CCLabelBMFont*>(node) || typeinfo_cast<CCLabelTTF*>(node) || typeinfo_cast<CCMenu*>(node)) {
-            hideNode(node);
+            hideExceptCounter(node);
             return;
         }
         for (auto child : CCArrayExt<CCNode*>(node->getChildren())) {
@@ -42,7 +69,7 @@ class $modify(CleanPlayLayer, PlayLayer) {
             m_fields->hidden.clear();
             return;
         }
-        hideNode(m_uiLayer);
+        hideExceptCounter(m_uiLayer);
         hideNode(m_progressBar);
         hideNode(m_percentageLabel);
         hideNode(m_attemptLabel);
@@ -68,8 +95,9 @@ static void toggleClean() {
     }
 }
 
-static ButtonSprite* makeToggleSprite() {
-    auto sprite = ButtonSprite::create(g_hidden ? "Hide UI: ON" : "Hide UI: OFF");
+// fixed width, so ON and OFF are exactly the same size
+static CCNode* makeToggleSprite(char const* text) {
+    auto sprite = ButtonSprite::create(text, 140, true, "bigFont.fnt", "GJ_button_01.png", 30.f, 0.6f);
     sprite->setScale(0.5f);
     return sprite;
 }
@@ -79,9 +107,12 @@ class $modify(CleanPauseLayer, PauseLayer) {
     void customSetup() {
         PauseLayer::customSetup();
 
-        auto button = CCMenuItemSpriteExtra::create(
-            makeToggleSprite(), this, menu_selector(CleanPauseLayer::onClean)
+        // a toggler swaps between two sprites without moving
+        auto button = CCMenuItemToggler::create(
+            makeToggleSprite("Hide UI: OFF"), makeToggleSprite("Hide UI: ON"),
+            this, menu_selector(CleanPauseLayer::onClean)
         );
+        button->toggle(g_hidden);
 
         // join the pause menu's button column so we don't overlap other mods
         if (auto menu = this->getChildByID("right-button-menu")) {
@@ -95,9 +126,8 @@ class $modify(CleanPauseLayer, PauseLayer) {
         }
     }
 
-    void onClean(CCObject* sender) {
+    void onClean(CCObject*) {
         toggleClean();
-        static_cast<CCMenuItemSpriteExtra*>(sender)->setNormalImage(makeToggleSprite());
     }
 };
 
