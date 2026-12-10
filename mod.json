@@ -1,0 +1,13 @@
+{
+    "geode": "6.0.0",
+    "gd": { "win": "2.2091", "android": "2.2091", "mac": "2.2091", "ios": "2.2091" },
+    "id": "zphyxaaa.clean-screen",
+    "name": "Clean Screen",
+    "version": "v1.0.0",
+    "developer": "zphyxaaa",
+    "description": "Hide the in-level UI for showcases and thumbnails.",
+    "settings": {
+        "toggle-key": { "type": "keybind", "name": "Toggle UI", "default": "F8", "category": "gameplay" },
+        "hide-player": { "type": "bool", "name": "Also hide the player", "default": false }
+    }
+}
