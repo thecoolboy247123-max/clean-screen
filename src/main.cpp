@@ -74,7 +74,8 @@ class $modify(CleanPlayLayer, PlayLayer) {
         hideNode(m_percentageLabel);
         hideNode(m_attemptLabel);
         // labels from other mods (like Mega Hack) can be nested anywhere
-        hideText(CCDirector::get()->getRunningScene());
+        // stop searching once you beat the level, so the end texts show
+        if (!m_hasCompletedLevel) hideText(CCDirector::get()->getRunningScene());
         if (Mod::get()->getSettingValue<bool>("hide-player")) {
             hideNode(m_player1);
             hideNode(m_player2);
